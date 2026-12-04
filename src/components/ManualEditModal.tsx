@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { CellIssue, ColumnRuleConfig, DataRow } from '@/types/cleaner';
+import { buildNumericSuggestion } from '@/utils/numberRules';
 import { evaluateCellIssues } from '@/utils/regexRules';
 
 interface ManualEditModalProps {
@@ -61,6 +62,10 @@ export function ManualEditModal({
   if (!isOpen || !row) return null;
 
   const isChanged = draft !== originalValue;
+  const draftNumericSuggestion =
+    rule?.numeric.enabled && !draftIssues.some((issue) => issue.suggestion)
+      ? buildNumericSuggestion(draft, rule.numeric)
+      : undefined;
 
   const handleCopySuggestion = (suggestion: string, idx: number) => {
     setDraft(suggestion);
@@ -234,6 +239,37 @@ export function ManualEditModal({
                 </p>
               )}
             </div>
+            {draftIssues.some((issue) => issue.suggestion) ? (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {draftIssues.map(
+                  (issue, idx) =>
+                    issue.suggestion && (
+                      <button
+                        key={`${issue.type}-draft-suggestion-${idx}`}
+                        type="button"
+                        onClick={() =>
+                          handleCopySuggestion(issue.suggestion!, currentIssues.length + idx)
+                        }
+                        className="rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-medium text-indigo-800 hover:bg-indigo-100"
+                      >
+                        استخدام المقترح: {issue.suggestion}
+                      </button>
+                    )
+                )}
+              </div>
+            ) : (
+              draftNumericSuggestion && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleCopySuggestion(draftNumericSuggestion, currentIssues.length + draftIssues.length)
+                  }
+                  className="mt-2 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-medium text-indigo-800 hover:bg-indigo-100"
+                >
+                  اقتراح توحيد القيمة إلى {draftNumericSuggestion}
+                </button>
+              )
+            )}
           </div>
         </div>
 

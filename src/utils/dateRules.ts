@@ -6,16 +6,96 @@ interface DateParts {
   day: number;
 }
 
+const arabicMonthAliases: [string, number][] = [
+  ['كانون الثاني', 1],
+  ['كانون الأول', 12],
+  ['تشرين الثاني', 11],
+  ['تشرين الأول', 10],
+  ['يناير', 1],
+  ['فبراير', 2],
+  ['مارس', 3],
+  ['اذار', 3],
+  ['ابريل', 4],
+  ['نيسان', 4],
+  ['مايو', 5],
+  ['ايار', 5],
+  ['يونيو', 6],
+  ['حزيران', 6],
+  ['يوليو', 7],
+  ['تموز', 7],
+  ['اغسطس', 8],
+  ['اب', 8],
+  ['سبتمبر', 9],
+  ['ايلول', 9],
+  ['اكتوبر', 10],
+  ['نوفمبر', 11],
+  ['ديسمبر', 12],
+];
+
+function normalizeDateText(value: string): string {
+  return value
+    .replace(/[٠-٩۰-۹]/g, (digit) => {
+      const codePoint = digit.charCodeAt(0);
+      const zero = codePoint >= 0x06f0 ? 0x06f0 : 0x0660;
+      return String(codePoint - zero);
+    })
+    .replace(/[\u064B-\u065F\u0670]/g, '')
+    .replace(/[إأآ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/[،,؛;]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function parseArabicMonthDate(value: string): DateParts | null {
+  const normalized = normalizeDateText(value);
+  const aliases = [...arabicMonthAliases].sort(
+    ([left], [right]) => right.length - left.length
+  );
+  let month: number | undefined;
+  let remaining = normalized;
+
+  for (const [alias, monthNumber] of aliases) {
+    const escapedAlias = alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const match = remaining.match(new RegExp(`(^|\\s)${escapedAlias}(?=\\s|$)`));
+    if (match && match.index !== undefined) {
+      month = monthNumber;
+      remaining = `${remaining.slice(0, match.index)} ${remaining.slice(match.index + match[0].length)}`;
+      break;
+    }
+  }
+  if (!month) return null;
+
+  const numbers = remaining
+    .split(' ')
+    .filter((token) => token !== 'من')
+    .map((token) => token.replace(/^[.]+|[.]+$/g, ''))
+    .filter((token) => /^\d{1,4}$/.test(token))
+    .map(Number);
+  if (numbers.length !== 2) return null;
+
+  const yearFirst = numbers[0] >= 1000;
+  const yearLast = numbers[1] >= 1000;
+  if (yearFirst === yearLast) return null;
+  const year = yearFirst ? numbers[0] : numbers[1];
+  const day = yearFirst ? numbers[1] : numbers[0];
+  return { year, month, day };
+}
+
 function extractParts(value: string): number[] | null {
-  const match = value.trim().match(/^(\d{1,4})[-/.](\d{1,2})[-/.](\d{1,4})$/);
+  const match = normalizeDateText(value).match(
+    /^(\d{1,4})[-/.](\d{1,2})[-/.](\d{1,4})$/
+  );
   if (!match) return null;
   return match.slice(1).map(Number);
 }
 
 function formatIsValid(value: string, format: DateFormat): boolean {
+  const normalized = normalizeDateText(value);
   if (format === 'auto') {
-    return /^\d{4}-\d{2}-\d{2}$/.test(value) ||
-      /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(value);
+    return /^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}$/.test(normalized) ||
+      /^\d{1,2}[-/.]\d{1,2}[-/.]\d{4}$/.test(normalized) ||
+      parseArabicMonthDate(normalized) !== null;
   }
   const separator = format === 'YYYY-MM-DD' ? '-' : '/';
   const fields = format.split(separator);
@@ -23,7 +103,7 @@ function formatIsValid(value: string, format: DateFormat): boolean {
     if (field === 'YYYY') return '\\d{4}';
     return field === 'DD' || field === 'MM' ? '\\d{2}' : '';
   });
-  return new RegExp(`^${pattern.join(`\\${separator}`)}$`).test(value);
+  return new RegExp(`^${pattern.join(`\\${separator}`)}$`).test(normalized);
 }
 
 function inferOrder(values: string[]): 'DD/MM/YYYY' | 'MM/DD/YYYY' | null {
@@ -58,7 +138,9 @@ function parseParts(
   order: DateFormat | null
 ): DateParts | null {
   const parts = extractParts(value);
-  if (!parts) return null;
+  if (!parts) {
+    return format === 'auto' ? parseArabicMonthDate(value) : null;
+  }
   let year: number;
   let month: number;
   let day: number;

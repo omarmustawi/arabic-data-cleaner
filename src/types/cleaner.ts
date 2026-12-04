@@ -31,10 +31,24 @@ export interface DateRuleConfig {
   disallowFuture: boolean;
 }
 
+export interface NumericRuleConfig {
+  enabled: boolean;
+  numberType: 'int' | 'decimal';
+  decimalSeparator: 'dot' | 'comma';
+  allowNegative: boolean;
+  allowZero: boolean;
+  min?: number;
+  max?: number;
+  checkEmpty: boolean;
+}
+
 export interface ColumnRuleConfig {
   checkEmpty: boolean;
   emptyPlaceholders: string[];
   checkSpaces: boolean;
+  disallowDigits: boolean;
+  digitsOnly: boolean;
+  numeric: NumericRuleConfig;
   checkEmail: boolean;
   phone: PhoneRuleConfig;
   similarity: SimilarityRuleConfig;
@@ -44,6 +58,13 @@ export interface ColumnRuleConfig {
 export type CellIssueType =
   | 'empty'
   | 'spaces'
+  | 'text_digits'
+  | 'non_numeric'
+  | 'numeric_format'
+  | 'numeric_negative'
+  | 'numeric_zero'
+  | 'numeric_min'
+  | 'numeric_max'
   | 'email'
   | 'phone'
   | 'date_empty'

@@ -2,9 +2,11 @@ import {
   CellIssue,
   ColumnRuleConfig,
   DataRow,
+  NumericRuleConfig,
   PhoneRuleConfig,
 } from '@/types/cleaner';
 import { evaluateDateIssues } from '@/utils/dateRules';
+import { evaluateNumericIssues } from '@/utils/numberRules';
 
 export const DEFAULT_EMPTY_PLACEHOLDERS: string[] = [
   '-',
@@ -20,12 +22,17 @@ export const DEFAULT_EMPTY_PLACEHOLDERS: string[] = [
 
 export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 export const EMAIL_REGEX_SOURCE = '^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$';
+const DIGIT_REGEX = /[0-9\u0660-\u0669\u06f0-\u06f9]/;
+const DIGITS_ONLY_REGEX = /^[0-9\u0660-\u0669\u06f0-\u06f9]+$/;
 
 export function createDefaultColumnRule(): ColumnRuleConfig {
   return {
     checkEmpty: false,
     emptyPlaceholders: [...DEFAULT_EMPTY_PLACEHOLDERS],
     checkSpaces: false,
+    disallowDigits: false,
+    digitsOnly: false,
+    numeric: createDefaultNumericRule(),
     checkEmail: false,
     phone: {
       enabled: false,
@@ -50,6 +57,17 @@ export function createDefaultColumnRule(): ColumnRuleConfig {
       maxDate: '',
       disallowFuture: false,
     },
+  };
+}
+
+export function createDefaultNumericRule(): NumericRuleConfig {
+  return {
+    enabled: false,
+    numberType: 'int',
+    decimalSeparator: 'dot',
+    allowNegative: true,
+    allowZero: true,
+    checkEmpty: false,
   };
 }
 
@@ -147,9 +165,6 @@ export function isValueEmptyOrPlaceholder(
   return placeholders.some((p) => p.trim() !== '' && p.trim() === trimmed);
 }
 
-/**
- * Pure read-only cell inspection against a column's configured Regex & checks.
- */
 export function evaluateCellIssues(
   rawValue: string,
   rule?: ColumnRuleConfig,
@@ -160,8 +175,9 @@ export function evaluateCellIssues(
   const value = rawValue ?? '';
   const trimmed = value.trim();
 
+  const checkEmpty = rule.checkEmpty || (rule.numeric.enabled && rule.numeric.checkEmpty);
   if (
-    rule.checkEmpty &&
+    checkEmpty &&
     !(rule.date.enabled && rule.date.checkEmpty) &&
     isValueEmptyOrPlaceholder(value, rule.emptyPlaceholders)
   ) {
@@ -191,6 +207,34 @@ export function evaluateCellIssues(
       regexUsed: '^\\s+|\\s+$|\\s{2,}',
     });
   }
+
+  if (rule.disallowDigits && DIGIT_REGEX.test(value)) {
+    issues.push({
+      type: 'text_digits',
+      label: 'أرقام غير مسموحة',
+      message: 'تحتوي القيمة على أرقام رغم تفعيل منع الأرقام لهذا العمود.',
+    });
+  }
+
+  if (rule.digitsOnly && trimmed !== '' && !DIGITS_ONLY_REGEX.test(value)) {
+    issues.push({
+      type: 'non_numeric',
+      label: 'القيمة يجب أن تكون أرقاماً فقط',
+      message: 'تحتوي القيمة على أحرف أو رموز؛ يُسمح بالأرقام فقط في هذا العمود.',
+      regexUsed: '^[0-9\\u0660-\\u0669\\u06f0-\\u06f9]+$',
+    });
+  }
+
+  issues.push(
+    ...evaluateNumericIssues(
+      value,
+      {
+        ...rule.numeric,
+        checkEmpty: rule.numeric.checkEmpty || rule.checkEmpty,
+      },
+      rule.emptyPlaceholders
+    )
+  );
 
   if (rule.checkEmail && trimmed !== '' && !EMAIL_REGEX.test(value)) {
     const noSpaces = value.replace(/\s+/g, '');
@@ -234,6 +278,9 @@ export function countActiveRules(rule?: ColumnRuleConfig): number {
   let count = 0;
   if (rule.checkEmpty) count += 1;
   if (rule.checkSpaces) count += 1;
+  if (rule.disallowDigits) count += 1;
+  if (rule.digitsOnly) count += 1;
+  if (rule.numeric.enabled) count += 1;
   if (rule.checkEmail) count += 1;
   if (rule.phone.enabled) count += 1;
   if (rule.similarity.enabled) count += 1;

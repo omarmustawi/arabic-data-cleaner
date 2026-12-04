@@ -29,6 +29,7 @@ export function buildSampleRules(): Record<string, ColumnRuleConfig> {
   const nameRule = createDefaultColumnRule();
   nameRule.checkEmpty = true;
   nameRule.checkSpaces = true;
+  nameRule.disallowDigits = true;
   nameRule.similarity = { enabled: true, threshold: 80 };
 
   const phoneRule = createDefaultColumnRule();

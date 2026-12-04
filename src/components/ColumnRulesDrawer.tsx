@@ -5,6 +5,7 @@ import { KeyRound, ShieldAlert, SlidersHorizontal, X } from 'lucide-react';
 import { ColumnRuleConfig } from '@/types/cleaner';
 import { EMAIL_REGEX_SOURCE, createDefaultColumnRule } from '@/utils/regexRules';
 import { DateRuleSection } from './DateRuleSection';
+import { NumericRuleSection } from './NumericRuleSection';
 import { PhoneRuleSection } from './PhoneRuleSection';
 import { SimilarityRuleSection } from './SimilarityRuleSection';
 
@@ -49,6 +50,12 @@ export function ColumnRulesDrawer({
     });
     onClose();
   };
+
+  const numericRangeInvalid =
+    draft.numeric.enabled &&
+    draft.numeric.min !== undefined &&
+    draft.numeric.max !== undefined &&
+    draft.numeric.min > draft.numeric.max;
 
   return (
     <div className="fixed inset-0 z-40 flex justify-end bg-slate-900/40 backdrop-blur-[1px]">
@@ -121,7 +128,7 @@ export function ColumnRulesDrawer({
                 className="h-4 w-4 rounded border-slate-300 text-indigo-600"
               />
             </label>
-            {draft.checkEmpty && (
+            {(draft.checkEmpty || (draft.numeric.enabled && draft.numeric.checkEmpty)) && (
               <div className="mt-3">
                 <label className="mb-1 block text-xs font-medium text-slate-600">
                   القيم النائبة المعتبرة فارغة (مفصولة بفاصلة):
@@ -158,12 +165,61 @@ export function ColumnRulesDrawer({
             </label>
           </div>
 
-          {/* 3. Email Regex */}
+          {/* 3. Text Value Type */}
+          <div className="rounded-xl border border-slate-200 p-3.5">
+            <label className="flex cursor-pointer items-center justify-between gap-3">
+              <div>
+                <span className="block text-sm font-semibold text-slate-900">
+                  3. منع الأرقام في النصوص
+                </span>
+                <span className="text-xs text-slate-500">
+                  يرصد الأرقام الغربية والعربية والفارسية داخل القيمة
+                </span>
+              </div>
+              <input
+                type="checkbox"
+                checked={draft.disallowDigits}
+                onChange={(e) =>
+                  setDraft((prev) => ({ ...prev, disallowDigits: e.target.checked }))
+                }
+                className="h-4 w-4 shrink-0 rounded border-slate-300 text-indigo-600"
+              />
+            </label>
+          </div>
+
+          <NumericRuleSection
+            numeric={draft.numeric}
+            rangeInvalid={numericRangeInvalid}
+            onChange={(numeric) => setDraft((prev) => ({ ...prev, numeric }))}
+          />
+
+          <div className="rounded-xl border border-slate-200 p-3.5">
+            <label className="flex cursor-pointer items-center justify-between gap-3">
+              <div>
+                <span className="block text-sm font-semibold text-slate-900">
+                  5. أرقام متتابعة فقط (دون فواصل)
+                </span>
+                <span className="text-xs text-slate-500">
+                  يقبل الأرقام الغربية والعربية والفارسية فقط
+                </span>
+              </div>
+              <input
+                type="checkbox"
+                checked={draft.digitsOnly}
+                onChange={(event) =>
+                  setDraft((prev) => ({ ...prev, digitsOnly: event.target.checked }))
+                }
+                className="h-4 w-4 shrink-0 rounded border-slate-300 text-indigo-600"
+              />
+            </label>
+          </div>
+
+          {/* 6. Email Regex */}
           <div className="rounded-xl border border-slate-200 p-3.5">
             <label className="flex cursor-pointer items-center justify-between">
               <div>
                 <span className="block text-sm font-semibold text-slate-900">
-                  3. فحص صيغة البريد الإلكتروني (Email Regex)
+                  6. فحص صيغة البريد الإلكتروني (Email Regex)
                 </span>
                 <code
                   dir="ltr"
@@ -188,13 +244,13 @@ export function ColumnRulesDrawer({
             onChange={(date) => setDraft((prev) => ({ ...prev, date }))}
           />
 
-          {/* 4. Phone Exact Digits */}
+          {/* 7. Phone Exact Digits */}
           <PhoneRuleSection
             phone={draft.phone}
             onChange={(phone) => setDraft((prev) => ({ ...prev, phone }))}
           />
 
-          {/* 5. Text / Name Similarity */}
+          {/* 8. Text / Name Similarity */}
           <SimilarityRuleSection
             similarity={draft.similarity}
             onChange={(similarity) =>
@@ -215,7 +271,8 @@ export function ColumnRulesDrawer({
           <button
             type="button"
             onClick={handleSave}
-            className="rounded-lg bg-indigo-600 px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700"
+            disabled={numericRangeInvalid}
+            className="rounded-lg bg-indigo-600 px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             تطبيق قواعد الفحص
           </button>

@@ -11,7 +11,7 @@ const formats: { value: DateFormat; label: string }[] = [
   { value: 'YYYY-MM-DD', label: 'YYYY-MM-DD' },
   { value: 'DD/MM/YYYY', label: 'DD/MM/YYYY' },
   { value: 'MM/DD/YYYY', label: 'MM/DD/YYYY' },
-  { value: 'auto', label: 'تلقائي / غير محدد' },
+  { value: 'auto', label: 'تلقائي / جميع الصيغ (بما فيها أسماء الأشهر)' },
 ];
 
 export function DateRuleSection({ date, onChange }: DateRuleSectionProps) {
