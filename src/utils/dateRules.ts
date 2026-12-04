@@ -40,7 +40,23 @@ function inferOrder(values: string[]): 'DD/MM/YYYY' | 'MM/DD/YYYY' | null {
   return dayFirst ? 'DD/MM/YYYY' : 'MM/DD/YYYY';
 }
 
-function parseParts(value: string, format: DateFormat, order: DateFormat): DateParts | null {
+function hasConflictingOrders(values: string[]): boolean {
+  let dayFirst = false;
+  let monthFirst = false;
+  values.forEach((value) => {
+    const parts = extractParts(value);
+    if (!parts || parts[2] < 1000) return;
+    if (parts[0] > 12 && parts[0] <= 31 && parts[1] <= 12) dayFirst = true;
+    if (parts[1] > 12 && parts[1] <= 31 && parts[0] <= 12) monthFirst = true;
+  });
+  return dayFirst && monthFirst;
+}
+
+function parseParts(
+  value: string,
+  format: DateFormat,
+  order: DateFormat | null
+): DateParts | null {
   const parts = extractParts(value);
   if (!parts) return null;
   let year: number;
@@ -49,7 +65,16 @@ function parseParts(value: string, format: DateFormat, order: DateFormat): DateP
   if (format === 'YYYY-MM-DD' || (format === 'auto' && parts[0] >= 1000)) {
     [year, month, day] = parts;
   } else {
-    const resolvedOrder = format === 'auto' ? order : format;
+    const resolvedOrder =
+      format === 'auto' && order === null
+        ? parts[0] > 12
+          ? 'DD/MM/YYYY'
+          : parts[1] > 12
+            ? 'MM/DD/YYYY'
+            : null
+        : format === 'auto'
+          ? order
+          : format;
     if (resolvedOrder !== 'DD/MM/YYYY' && resolvedOrder !== 'MM/DD/YYYY') return null;
     year = parts[2];
     [day, month] =
@@ -66,6 +91,11 @@ function isCalendarDate({ year, month, day }: DateParts): boolean {
 
 function toIsoDate({ year, month, day }: DateParts): string {
   return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+function getLocalDate(): string {
+  const today = new Date();
+  return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 }
 
 function issue(
@@ -116,13 +146,14 @@ export function evaluateDateIssues(
     ));
   }
 
-  if (config.checkAmbiguousOrder && config.format === 'auto' && parts === null) {
+  if (config.checkAmbiguousOrder && config.format === 'auto') {
     const tokens = extractParts(value);
-    if (tokens && tokens[2] >= 1000 && tokens[0] <= 12 && tokens[1] <= 12) {
+    const isAmbiguous = tokens && tokens[2] >= 1000 && tokens[0] <= 12 && tokens[1] <= 12;
+    if (tokens && tokens[2] >= 1000 && (isAmbiguous || hasConflictingOrders(contextValues))) {
       issues.push(issue(
         'date_ambiguous',
         'ترتيب تاريخ ملتبس',
-        'يتعذر تحديد هل الترتيب يوم/شهر أم شهر/يوم من هذا الصف وبيانات العمود.'
+        'ترتيب اليوم والشهر غير واضح أو غير متسق بين صفوف هذا العمود.'
       ));
     }
   }
@@ -137,7 +168,7 @@ export function evaluateDateIssues(
 
   if (parts && isCalendarDate(parts) && config.checkBounds) {
     const isoDate = toIsoDate(parts);
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getLocalDate();
     const outsideBounds =
       (config.minDate && isoDate < config.minDate) ||
       (config.maxDate && isoDate > config.maxDate) ||
