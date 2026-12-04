@@ -38,6 +38,14 @@ export default function HomePage() {
     );
   }, [activeCell, cleaner.cellIssuesMap]);
 
+  const activeDateContextValues = useMemo(
+    () =>
+      activeCell
+        ? cleaner.rows.map((row) => row[activeCell.column] ?? '')
+        : [],
+    [activeCell, cleaner.rows]
+  );
+
   const handleOpenDuplicateByPair = (pair: DuplicatePair) => {
     const idx = cleaner.duplicatePairs.findIndex(
       (p) => p.pairKey === pair.pairKey
@@ -154,6 +162,7 @@ export default function HomePage() {
         column={activeCell?.column ?? ''}
         rule={activeCell ? cleaner.rules[activeCell.column] : undefined}
         currentIssues={activeCellIssues}
+        dateContextValues={activeDateContextValues}
         onSave={cleaner.saveManualCellEdit}
         onClose={() => setActiveCell(null)}
       />

@@ -4,6 +4,7 @@ import {
   DataRow,
   PhoneRuleConfig,
 } from '@/types/cleaner';
+import { evaluateDateIssues } from '@/utils/dateRules';
 
 export const DEFAULT_EMPTY_PLACEHOLDERS: string[] = [
   '-',
@@ -36,6 +37,18 @@ export function createDefaultColumnRule(): ColumnRuleConfig {
     similarity: {
       enabled: false,
       threshold: 80,
+    },
+    date: {
+      enabled: false,
+      format: 'YYYY-MM-DD',
+      checkFormat: true,
+      checkCalendar: true,
+      checkAmbiguousOrder: true,
+      checkEmpty: true,
+      checkBounds: false,
+      minDate: '',
+      maxDate: '',
+      disallowFuture: false,
     },
   };
 }
@@ -139,14 +152,19 @@ export function isValueEmptyOrPlaceholder(
  */
 export function evaluateCellIssues(
   rawValue: string,
-  rule?: ColumnRuleConfig
+  rule?: ColumnRuleConfig,
+  dateContextValues: string[] = []
 ): CellIssue[] {
   if (!rule) return [];
   const issues: CellIssue[] = [];
   const value = rawValue ?? '';
   const trimmed = value.trim();
 
-  if (rule.checkEmpty && isValueEmptyOrPlaceholder(value, rule.emptyPlaceholders)) {
+  if (
+    rule.checkEmpty &&
+    !(rule.date.enabled && rule.date.checkEmpty) &&
+    isValueEmptyOrPlaceholder(value, rule.emptyPlaceholders)
+  ) {
     issues.push({
       type: 'empty',
       label: 'قيمة فارغة',
@@ -205,6 +223,9 @@ export function evaluateCellIssues(
     }
   }
 
+  issues.push(
+    ...evaluateDateIssues(value, rule.date, rule.emptyPlaceholders, dateContextValues)
+  );
   return issues;
 }
 
@@ -216,6 +237,7 @@ export function countActiveRules(rule?: ColumnRuleConfig): number {
   if (rule.checkEmail) count += 1;
   if (rule.phone.enabled) count += 1;
   if (rule.similarity.enabled) count += 1;
+  if (rule.date.enabled) count += 1;
   return count;
 }
 
@@ -240,11 +262,14 @@ export function evaluateTableIssues(
     columnIssueCounts[col] = 0;
   }
 
+  const dateValues = new Map(
+    columns.map((col) => [col, rows.map((row) => row[col] ?? '')])
+  );
   for (const row of rows) {
     for (const col of columns) {
       const rule = rules[col];
       if (!rule) continue;
-      const issues = evaluateCellIssues(row[col] ?? '', rule);
+      const issues = evaluateCellIssues(row[col] ?? '', rule, dateValues.get(col));
       if (issues.length > 0) {
         cellIssuesMap.set(cellIssueKey(row.__rowId, col), issues);
         columnIssueCounts[col] += issues.length;
