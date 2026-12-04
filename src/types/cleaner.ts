@@ -16,6 +16,21 @@ export interface SimilarityRuleConfig {
   threshold: number; // Percentage 50 - 100
 }
 
+export type DateFormat = 'YYYY-MM-DD' | 'DD/MM/YYYY' | 'MM/DD/YYYY' | 'auto';
+
+export interface DateRuleConfig {
+  enabled: boolean;
+  format: DateFormat;
+  checkFormat: boolean;
+  checkCalendar: boolean;
+  checkAmbiguousOrder: boolean;
+  checkEmpty: boolean;
+  checkBounds: boolean;
+  minDate: string;
+  maxDate: string;
+  disallowFuture: boolean;
+}
+
 export interface ColumnRuleConfig {
   checkEmpty: boolean;
   emptyPlaceholders: string[];
@@ -23,9 +38,19 @@ export interface ColumnRuleConfig {
   checkEmail: boolean;
   phone: PhoneRuleConfig;
   similarity: SimilarityRuleConfig;
+  date: DateRuleConfig;
 }
 
-export type CellIssueType = 'empty' | 'spaces' | 'email' | 'phone';
+export type CellIssueType =
+  | 'empty'
+  | 'spaces'
+  | 'email'
+  | 'phone'
+  | 'date_empty'
+  | 'date_format'
+  | 'date_calendar'
+  | 'date_ambiguous'
+  | 'date_bounds';
 
 export interface CellIssue {
   type: CellIssueType;

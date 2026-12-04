@@ -19,6 +19,7 @@ interface ManualEditModalProps {
   column: string;
   rule?: ColumnRuleConfig;
   currentIssues: CellIssue[];
+  dateContextValues?: string[];
   onSave: (rowId: string, column: string, newValue: string) => void;
   onClose: () => void;
 }
@@ -30,6 +31,7 @@ export function ManualEditModal({
   column,
   rule,
   currentIssues,
+  dateContextValues = [],
   onSave,
   onClose,
 }: ManualEditModalProps) {
@@ -45,8 +47,15 @@ export function ManualEditModal({
   }, [isOpen, row, column]);
 
   const draftIssues = useMemo(
-    () => evaluateCellIssues(draft, rule),
-    [draft, rule]
+    () =>
+      evaluateCellIssues(
+        draft,
+        rule,
+        dateContextValues.map((value, index) =>
+          index === rowIndex - 1 ? draft : value
+        )
+      ),
+    [draft, rule, dateContextValues, rowIndex]
   );
 
   if (!isOpen || !row) return null;

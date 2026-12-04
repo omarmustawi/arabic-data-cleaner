@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { KeyRound, ShieldAlert, SlidersHorizontal, X } from 'lucide-react';
 import { ColumnRuleConfig } from '@/types/cleaner';
 import { EMAIL_REGEX_SOURCE, createDefaultColumnRule } from '@/utils/regexRules';
+import { DateRuleSection } from './DateRuleSection';
 import { PhoneRuleSection } from './PhoneRuleSection';
 import { SimilarityRuleSection } from './SimilarityRuleSection';
 
@@ -181,6 +182,11 @@ export function ColumnRulesDrawer({
               />
             </label>
           </div>
+
+          <DateRuleSection
+            date={draft.date}
+            onChange={(date) => setDraft((prev) => ({ ...prev, date }))}
+          />
 
           {/* 4. Phone Exact Digits */}
           <PhoneRuleSection
